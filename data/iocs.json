@@ -1,0 +1,33 @@
+{
+  "domains": [
+    { "value": "avsvmcloud.com", "description": "Primary C2 domain used by SUNBURST backdoor", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "databasegalore.com", "description": "Secondary C2 domain — SolarWinds TEARDROP stage", "source": "FireEye UNC2452", "severity": "critical" },
+    { "value": "deftsecurity.com", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "highdatabase.com", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "incomeupdate.com", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "panhardware.com", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "seobundlekit.com", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "solartrackingsystem.net", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "thedoccloud.com", "description": "C2 infrastructure domain", "source": "FireEye UNC2452", "severity": "critical" },
+    { "value": "virtualwebdata.com", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "websitetheme.net", "description": "C2 infrastructure domain", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "zupertech.com", "description": "C2 infrastructure domain", "source": "FireEye UNC2452", "severity": "critical" }
+  ],
+  "ips": [
+    { "value": "13.59.205.66", "description": "SUNBURST C2 server — AWS-hosted", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "54.193.127.66", "description": "SUNBURST C2 server", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "54.215.192.52", "description": "SUNBURST C2 server", "source": "FireEye UNC2452", "severity": "critical" },
+    { "value": "34.203.203.23", "description": "SUNBURST C2 server", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "139.99.115.204", "description": "TEARDROP loader C2", "source": "Microsoft MSTIC", "severity": "critical" },
+    { "value": "5.252.177.21", "description": "TEARDROP loader C2", "source": "Microsoft MSTIC", "severity": "critical" },
+    { "value": "5.252.177.25", "description": "TEARDROP loader C2", "source": "Microsoft MSTIC", "severity": "critical" },
+    { "value": "204.188.205.176", "description": "Cobalt Strike beacon C2", "source": "FireEye UNC2452", "severity": "high" }
+  ],
+  "hashes": [
+    { "value": "d0d626deb3f9484e649294a8dfa814c5568f846d5aa02d4cdad5d041a29d5600", "description": "SUNBURST backdoor — SolarWinds.Orion.Core.BusinessLayer.dll (v2019.4.5200.9083)", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "32519b85c0b422e4656de6e6c41878e95fd95026267daab4215ee59c107d6c77", "description": "SUNBURST backdoor — SolarWinds.Orion.Core.BusinessLayer.dll (v2020.2.100.12219)", "source": "FireEye UNC2452", "severity": "critical" },
+    { "value": "019085a76ba7126fff22770d71bd901c325fc68ac55aa743327984e89f4b0134", "description": "SUNBURST backdoor — SolarWinds.Orion.Core.BusinessLayer.dll (v2020.2.5200.12394)", "source": "CISA AA20-352A", "severity": "critical" },
+    { "value": "ce77d116a074dab7a22a0fd4f2c1ab475f16eec42e1ded3c0b0aa8211fe858d6", "description": "TEARDROP memory-only dropper", "source": "FireEye UNC2452", "severity": "critical" },
+    { "value": "b91ce2fa41029f6955bff20079468448", "description": "SUNSPOT build tool implant (MD5)", "source": "CrowdStrike", "severity": "critical" }
+  ]
+}

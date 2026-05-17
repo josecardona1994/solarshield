@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row mb-4">
+  <div class="col">
+    <h2 class="text-warning fw-bold">SolarWinds Attack — Layered Defence Dashboard</h2>
+    <p class="text-muted">Simulating detection of SUNBURST/SUNSPOT supply chain attack · Real IOCs from CISA AA20-352A</p>
+  </div>
+</div>
+
+<!-- Alert banner -->
+{% if compromised > 0 %}
+<div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+  <span class="me-2 fs-4">🚨</span>
+  <div><strong>CRITICAL:</strong> {{ compromised }} file(s) show signs of compromise. Build integrity violated.</div>
+</div>
+{% else %}
+<div class="alert alert-success d-flex align-items-center mb-4" id="live-status">
+  <span class="me-2 fs-4">✅</span>
+  <div><strong>All systems clean.</strong> Build integrity verified. No IOC matches. Monitoring active.</div>
+</div>
+{% endif %}
+
+<!-- Stats row -->
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card stat-card {% if compromised > 0 %}border-danger{% else %}border-success{% endif %}">
+      <div class="card-body text-center">
+        <div class="stat-number {% if compromised > 0 %}text-danger{% else %}text-success{% endif %}">
+          {{ 'ALERT' if compromised > 0 else 'CLEAN' }}
+        </div>
+        <div class="stat-label">Build Integrity</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card border-info">
+      <div class="card-body text-center">
+        <div class="stat-number text-info">{{ scan|length }}</div>
+        <div class="stat-label">Files Monitored</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card border-warning">
+      <div class="card-body text-center">
+        <div class="stat-number text-warning">{{ ioc_summary.total }}</div>
+        <div class="stat-label">IOCs Loaded</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card stat-card border-primary">
+      <div class="card-body text-center">
+        <div class="stat-number text-primary">LIVE</div>
+        <div class="stat-label">Monitoring Status</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Three modules -->
+<div class="row g-4">
+  <!-- Build Integrity -->
+  <div class="col-md-4">
+    <div class="card module-card h-100">
+      <div class="card-header">
+        <span class="module-icon">🔐</span> Build Integrity Monitor
+        <span class="badge bg-success float-end">SHA-256 + HMAC</span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small">Detects DLL tampering in the software build pipeline — the exact vector used in the SUNSPOT attack.</p>
+        <table class="table table-dark table-sm">
+          <thead><tr><th>File</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for r in scan %}
+            <tr>
+              <td class="text-truncate" style="max-width:180px" title="{{ r.file }}">{{ r.file }}</td>
+              <td>
+                {% if r.status == 'CLEAN' %}
+                  <span class="badge bg-success">✓ CLEAN</span>
+                {% elif r.status == 'COMPROMISED' %}
+                  <span class="badge bg-danger">⚠ COMPROMISED</span>
+                {% else %}
+                  <span class="badge bg-warning">NEW</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <a href="/integrity" class="btn btn-outline-warning btn-sm w-100">Open Module →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- DNS Analyzer -->
+  <div class="col-md-4">
+    <div class="card module-card h-100">
+      <div class="card-header">
+        <span class="module-icon">📡</span> DNS Beaconing Analyzer
+        <span class="badge bg-info float-end">Anomaly Detection</span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small">Detects C2 beaconing via DNS — SUNBURST used avsvmcloud.com subdomains to exfiltrate data and receive commands.</p>
+        <div class="text-center py-3">
+          <div class="display-6 text-info">📊</div>
+          <p class="text-muted small mt-2">Analyze DNS traffic patterns in real time and flag beaconing intervals.</p>
+        </div>
+        <a href="/dns" class="btn btn-outline-info btn-sm w-100">Open Module →</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- IOC Engine -->
+  <div class="col-md-4">
+    <div class="card module-card h-100">
+      <div class="card-header">
+        <span class="module-icon">🛡️</span> IOC Intelligence Engine
+        <span class="badge bg-warning text-dark float-end">Threat Intel</span>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small">Check IPs, domains and file hashes against {{ ioc_summary.total }} real SolarWinds IOCs from CISA, FireEye and Microsoft.</p>
+        <div class="row text-center my-3">
+          <div class="col"><div class="text-danger fw-bold">{{ ioc_summary.domains }}</div><small class="text-muted">Domains</small></div>
+          <div class="col"><div class="text-warning fw-bold">{{ ioc_summary.ips }}</div><small class="text-muted">IPs</small></div>
+          <div class="col"><div class="text-info fw-bold">{{ ioc_summary.hashes }}</div><small class="text-muted">Hashes</small></div>
+        </div>
+        <a href="/ioc" class="btn btn-outline-warning btn-sm w-100">Open Module →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Live alerts feed -->
+<div class="row mt-4">
+  <div class="col">
+    <div class="card">
+      <div class="card-header">⚡ Live Alert Feed <span class="badge bg-primary ms-2">Real-time</span></div>
+      <div class="card-body p-0">
+        <div id="alert-feed" style="height:140px; overflow-y:auto; padding:12px;">
+          <p class="text-muted small mb-0">Monitoring active — alerts will appear here in real time...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const socket = io();
+socket.on('integrity_alert', function(data) {
+  const feed = document.getElementById('alert-feed');
+  data.alerts.forEach(a => {
+    const div = document.createElement('div');
+    div.className = 'alert-item text-danger';
+    div.innerHTML = `<strong>🚨 ${new Date().toLocaleTimeString()}</strong> — SUNBURST injection detected in <code>${a.file}</code>`;
+    feed.prepend(div);
+  });
+  document.getElementById('live-status') && (document.getElementById('live-status').className = 'alert alert-danger d-flex align-items-center mb-4');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row mb-3">
+  <div class="col">
+    <h3 class="text-info">📡 DNS Beaconing Analyzer</h3>
+    <p class="text-muted">Statistical anomaly detection — SUNBURST used encoded subdomains of avsvmcloud.com to beacon to C2 at regular intervals</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-auto">
+    <button class="btn btn-success" onclick="loadTraffic('clean')">▶ Load Clean Traffic</button>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-danger" onclick="loadTraffic('attack')">⚠ Load SUNBURST Traffic</button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header">DNS Query Timeline</div>
+      <div class="card-body"><canvas id="dnsChart" height="100"></canvas></div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card h-100">
+      <div class="card-header">Analysis Result</div>
+      <div class="card-body" id="analysis-result">
+        <p class="text-muted">Load traffic to see analysis...</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row mt-4">
+  <div class="col">
+    <div class="card">
+      <div class="card-header">DNS Query Log</div>
+      <div class="card-body p-0">
+        <div style="max-height:240px;overflow-y:auto">
+          <table class="table table-dark table-sm table-hover mb-0" id="dns-table">
+            <thead><tr><th>Time</th><th>Domain</th><th>Interval (s)</th><th>Flag</th></tr></thead>
+            <tbody id="dns-body"><tr><td colspan="4" class="text-muted text-center">Load traffic above</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let chart = null;
+
+function loadTraffic(type) {
+  fetch(`/api/dns/${type}`).then(r=>r.json()).then(data => {
+    renderChart(data);
+    renderAnalysis(data);
+    renderTable(data.entries);
+  });
+}
+
+function renderChart(data) {
+  const labels = data.entries.map(e => e.timestamp);
+  const intervals = data.entries.map(e => e.interval);
+  const colors = data.entries.map(e => e.anomaly ? 'rgba(220,53,69,0.8)' : 'rgba(13,202,240,0.6)');
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('dnsChart'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Query Interval (seconds)',
+        data: intervals,
+        backgroundColor: colors,
+        borderColor: colors,
+        borderWidth: 1
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: '#adb5bd' } }
+      },
+      scales: {
+        x: { ticks: { color: '#6c757d', maxRotation: 45 } },
+        y: { ticks: { color: '#6c757d' }, title: { display: true, text: 'Seconds', color: '#6c757d' } }
+      }
+    }
+  });
+}
+
+function renderAnalysis(data) {
+  const isAttack = data.verdict !== 'CLEAN';
+  const color = isAttack ? 'danger' : 'success';
+  const icon = isAttack ? '🚨' : '✅';
+  document.getElementById('analysis-result').innerHTML = `
+    <div class="text-${color} fw-bold fs-5 mb-3">${icon} ${data.verdict}</div>
+    <div class="mb-2"><strong>Total Queries:</strong> ${data.total_queries}</div>
+    <div class="mb-2"><strong>Anomalous:</strong> <span class="text-danger">${data.anomalous_queries}</span></div>
+    <div class="mb-2"><strong>Beacon Score:</strong>
+      <div class="progress mt-1"><div class="progress-bar bg-${color}" style="width:${data.beacon_score}%">${data.beacon_score}/100</div></div>
+    </div>
+    ${data.c2_domains.length ? `<div class="mt-3"><strong class="text-danger">C2 Domains Detected:</strong><ul class="mt-1">${data.c2_domains.slice(0,3).map(d=>`<li class="small font-monospace text-danger">${d}</li>`).join('')}</ul></div>` : ''}
+  `;
+}
+
+function renderTable(entries) {
+  document.getElementById('dns-body').innerHTML = entries.map(e => `
+    <tr class="${e.anomaly ? 'table-danger' : ''}">
+      <td>${e.timestamp}</td>
+      <td class="font-monospace small">${e.domain}</td>
+      <td>${e.interval}s</td>
+      <td>${e.anomaly ? '<span class="badge bg-danger">⚠ C2 BEACON</span>' : '<span class="badge bg-secondary">OK</span>'}</td>
+    </tr>`).join('');
+}
+</script>
+{% endblock %}

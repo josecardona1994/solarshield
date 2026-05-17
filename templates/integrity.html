@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row mb-3">
+  <div class="col">
+    <h3 class="text-warning">🔐 Build Integrity Monitor</h3>
+    <p class="text-muted">SHA-256 + HMAC cryptographic chain of trust — detects SUNSPOT-style DLL injection in the build pipeline</p>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-auto">
+    <button class="btn btn-danger" onclick="simulateAttack()">⚠ Simulate SUNBURST Injection</button>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-success" onclick="resetBuild()">↺ Reset to Clean State</button>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-light" onclick="scanNow()">🔍 Scan Now</button>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-7">
+    <div class="card">
+      <div class="card-header">File Integrity Status</div>
+      <div class="card-body p-0">
+        <table class="table table-dark table-hover mb-0" id="scan-table">
+          <thead><tr><th>File</th><th>Status</th><th>SHA-256</th><th>HMAC</th></tr></thead>
+          <tbody id="scan-body">
+            {% for r in scan %}
+            <tr class="{% if r.status == 'COMPROMISED' %}table-danger{% endif %}">
+              <td>{{ r.file }}</td>
+              <td>
+                {% if r.status == 'CLEAN' %}<span class="badge bg-success">✓ CLEAN</span>
+                {% elif r.status == 'COMPROMISED' %}<span class="badge bg-danger">⚠ COMPROMISED</span>
+                {% else %}<span class="badge bg-warning">NEW</span>{% endif %}
+              </td>
+              <td class="font-monospace small text-truncate" style="max-width:160px">{{ r.hash[:16] }}...</td>
+              <td>{% if r.status == 'CLEAN' %}<span class="text-success">✓ Valid</span>{% elif r.status == 'COMPROMISED' %}<span class="text-danger">✗ Mismatch</span>{% else %}—{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-5">
+    <div class="card h-100">
+      <div class="card-header">⚡ Alert Log</div>
+      <div class="card-body" id="alert-log" style="height:260px;overflow-y:auto">
+        {% if alerts %}
+          {% for a in alerts %}
+          <div class="alert-item mb-2 p-2 border border-danger rounded">
+            <div class="text-danger fw-bold">🚨 COMPROMISED</div>
+            <div class="small"><strong>File:</strong> {{ a.file }}</div>
+            <div class="small text-muted font-monospace">Expected: {{ a.expected[:20] }}...</div>
+            <div class="small text-muted font-monospace">Got:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{ a.hash[:20] }}...</div>
+            <div class="small text-muted">{{ a.timestamp }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted small">No alerts — build is clean. Press "Simulate SUNBURST Injection" to see detection in action.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row mt-4">
+  <div class="col">
+    <div class="card">
+      <div class="card-header">How it works</div>
+      <div class="card-body">
+        <div class="row text-center">
+          <div class="col-md-3"><div class="step-box">1️⃣<br><strong>Baseline</strong><br><small>SHA-256 hash of each DLL is computed and signed with HMAC</small></div></div>
+          <div class="col-md-3"><div class="step-box">2️⃣<br><strong>Monitor</strong><br><small>Every 4 seconds, all files are re-hashed and compared against baseline</small></div></div>
+          <div class="col-md-3"><div class="step-box">3️⃣<br><strong>Detect</strong><br><small>HMAC mismatch or hash change triggers an immediate alert</small></div></div>
+          <div class="col-md-3"><div class="step-box">4️⃣<br><strong>Alert</strong><br><small>Real-time notification pushed to dashboard via WebSocket</small></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const socket = io();
+socket.on('integrity_alert', function(data) {
+  const log = document.getElementById('alert-log');
+  data.alerts.forEach(a => {
+    log.innerHTML = `<div class="alert-item mb-2 p-2 border border-danger rounded">
+      <div class="text-danger fw-bold">🚨 LIVE ALERT — COMPROMISED</div>
+      <div class="small"><strong>File:</strong> ${a.file}</div>
+      <div class="small text-muted font-monospace">Expected: ${a.expected ? a.expected.substring(0,20) : 'N/A'}...</div>
+      <div class="small text-muted font-monospace">Got: ${a.hash.substring(0,20)}...</div>
+      <div class="small text-muted">${a.timestamp}</div>
+    </div>` + log.innerHTML;
+  });
+  scanNow();
+});
+
+function simulateAttack() {
+  fetch('/api/integrity/attack', {method:'POST'}).then(r=>r.json()).then(updateTable);
+}
+function resetBuild() {
+  fetch('/api/integrity/reset', {method:'POST'}).then(()=>fetch('/api/integrity/scan').then(r=>r.json()).then(updateTable));
+}
+function scanNow() {
+  fetch('/api/integrity/scan').then(r=>r.json()).then(updateTable);
+}
+function updateTable(results) {
+  const tbody = document.getElementById('scan-body');
+  tbody.innerHTML = results.map(r => `
+    <tr class="${r.status==='COMPROMISED'?'table-danger':''}">
+      <td>${r.file}</td>
+      <td>${r.status==='CLEAN'?'<span class="badge bg-success">✓ CLEAN</span>':r.status==='COMPROMISED'?'<span class="badge bg-danger">⚠ COMPROMISED</span>':'<span class="badge bg-warning">NEW</span>'}</td>
+      <td class="font-monospace small">${r.hash.substring(0,16)}...</td>
+      <td>${r.status==='CLEAN'?'<span class="text-success">✓ Valid</span>':r.status==='COMPROMISED'?'<span class="text-danger">✗ Mismatch</span>':'—'}</td>
+    </tr>`).join('');
+}
+</script>
+{% endblock %}

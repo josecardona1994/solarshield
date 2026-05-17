@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+data/integrity_baseline.json
+instance/
+.env

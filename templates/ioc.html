@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row mb-3">
+  <div class="col">
+    <h3 class="text-warning">🛡️ IOC Intelligence Engine</h3>
+    <p class="text-muted">{{ summary.total }} Indicators of Compromise from CISA AA20-352A, FireEye UNC2452, and Microsoft MSTIC — all from the real SolarWinds attack</p>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-header">Check Indicator</div>
+      <div class="card-body">
+        <div class="mb-3">
+          <label class="form-label text-muted small">Enter IP address, domain, or file hash (SHA-256/MD5)</label>
+          <input type="text" class="form-control bg-dark text-light border-secondary" id="ioc-input" placeholder="e.g. avsvmcloud.com or 13.59.205.66">
+        </div>
+        <button class="btn btn-warning w-100 mb-3" onclick="checkIOC()">🔍 Check Against SolarWinds IOCs</button>
+        <div id="ioc-result"></div>
+
+        <hr class="border-secondary">
+        <p class="text-muted small mb-2">Quick test with real SolarWinds IOCs:</p>
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-danger btn-sm" onclick="quickCheck('avsvmcloud.com')">avsvmcloud.com</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="quickCheck('13.59.205.66')">13.59.205.66</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="quickCheck('d0d626deb3f9484e649294a8dfa814c5568f846d5aa02d4cdad5d041a29d5600')">SUNBURST hash</button>
+          <button class="btn btn-outline-success btn-sm" onclick="quickCheck('google.com')">google.com</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="row g-3">
+      <div class="col-4">
+        <div class="card stat-card border-danger text-center">
+          <div class="card-body">
+            <div class="stat-number text-danger">{{ summary.domains }}</div>
+            <div class="stat-label">C2 Domains</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="card stat-card border-warning text-center">
+          <div class="card-body">
+            <div class="stat-number text-warning">{{ summary.ips }}</div>
+            <div class="stat-label">Malicious IPs</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="card stat-card border-info text-center">
+          <div class="card-body">
+            <div class="stat-number text-info">{{ summary.hashes }}</div>
+            <div class="stat-label">File Hashes</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="card-header">Intelligence Sources</div>
+      <div class="card-body">
+        <div class="d-flex flex-column gap-2">
+          <div class="d-flex justify-content-between"><span>CISA Advisory AA20-352A</span><span class="badge bg-danger">Critical</span></div>
+          <div class="d-flex justify-content-between"><span>FireEye UNC2452 Report</span><span class="badge bg-danger">Critical</span></div>
+          <div class="d-flex justify-content-between"><span>Microsoft MSTIC</span><span class="badge bg-warning text-dark">High</span></div>
+          <div class="d-flex justify-content-between"><span>CrowdStrike SUNSPOT</span><span class="badge bg-warning text-dark">High</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <div class="card">
+      <div class="card-header">Full IOC Database</div>
+      <div class="card-body p-0">
+        <div style="max-height:300px;overflow-y:auto">
+          <table class="table table-dark table-sm table-hover mb-0">
+            <thead><tr><th>Type</th><th>Indicator</th><th>Description</th><th>Source</th><th>Severity</th></tr></thead>
+            <tbody>
+              {% for d in summary.entries.domains %}
+              <tr>
+                <td><span class="badge bg-primary">Domain</span></td>
+                <td class="font-monospace small">{{ d.value }}</td>
+                <td class="small text-muted">{{ d.description }}</td>
+                <td class="small">{{ d.source }}</td>
+                <td><span class="badge bg-danger">{{ d.severity }}</span></td>
+              </tr>
+              {% endfor %}
+              {% for ip in summary.entries.ips %}
+              <tr>
+                <td><span class="badge bg-warning text-dark">IP</span></td>
+                <td class="font-monospace small">{{ ip.value }}</td>
+                <td class="small text-muted">{{ ip.description }}</td>
+                <td class="small">{{ ip.source }}</td>
+                <td><span class="badge bg-{{ 'danger' if ip.severity == 'critical' else 'warning text-dark' }}">{{ ip.severity }}</span></td>
+              </tr>
+              {% endfor %}
+              {% for h in summary.entries.hashes %}
+              <tr>
+                <td><span class="badge bg-info text-dark">Hash</span></td>
+                <td class="font-monospace small text-truncate" style="max-width:200px" title="{{ h.value }}">{{ h.value[:20] }}...</td>
+                <td class="small text-muted">{{ h.description }}</td>
+                <td class="small">{{ h.source }}</td>
+                <td><span class="badge bg-danger">{{ h.severity }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function checkIOC() {
+  const val = document.getElementById('ioc-input').value.trim();
+  if (!val) return;
+  fetch('/api/ioc/check', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({value: val})
+  }).then(r=>r.json()).then(renderResult);
+}
+function quickCheck(val) {
+  document.getElementById('ioc-input').value = val;
+  checkIOC();
+}
+function renderResult(r) {
+  const isHit = r.verdict === 'MALICIOUS';
+  const color = isHit ? 'danger' : 'success';
+  const icon = isHit ? '🚨' : '✅';
+  document.getElementById('ioc-result').innerHTML = `
+    <div class="p-3 border border-${color} rounded">
+      <div class="fw-bold text-${color} fs-5">${icon} ${r.verdict}</div>
+      <div class="mt-2 small">
+        <div><strong>Value:</strong> <code>${r.value}</code></div>
+        <div><strong>Type:</strong> ${r.type}</div>
+        <div><strong>Description:</strong> ${r.description}</div>
+        ${r.source ? `<div><strong>Source:</strong> ${r.source}</div>` : ''}
+        ${r.severity !== 'none' ? `<div><strong>Severity:</strong> <span class="badge bg-${color}">${r.severity}</span></div>` : ''}
+      </div>
+    </div>`;
+}
+document.getElementById('ioc-input').addEventListener('keypress', e => { if(e.key==='Enter') checkIOC(); });
+</script>
+{% endblock %}
